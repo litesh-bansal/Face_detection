@@ -1,0 +1,19 @@
+[package]
+name = "rustface_wasm"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+image = { version = "0.24", default-features = false, features = ["png", "jpeg", "webp"] }
+rustface = "0.1.7"
+wasm-bindgen = "0.2.87" #bridge betweem rust-wasm and js
+js-sys = "0.3.64" #js std library
+
+[dependencies.web-sys] # to access web apis like console.log
+version = "0.3.64"
+features = [
+  'console',
+]
