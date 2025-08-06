@@ -67,3 +67,49 @@ pub fn detect_and_crop(image_data: &[u8], model_data: &[u8]) -> Result<Vec<u8>, 
 
     Ok(webp_buffer)
 }
+
+
+#[wasm_bindgen]
+pub fn check_liveness(frames: js_sys::Array, model_data: &[u8]) -> Result<JsValue, JsValue> {
+    log("Starting liveness check...");
+
+    let model = rustface::read_model(Cursor::new(model_data))
+        .map_err(|e| JsValue::from_str(&format!("Failed to load model: {}", e)))?;
+    let mut detector = rustface::create_detector_with_model(model);
+
+    let mut face_positions = Vec::new();
+
+    for frame_value in frames.iter() {
+        let frame_bytes = js_sys::Uint8Array::new(&frame_value).to_vec();
+
+        let img = load_from_memory(&frame_bytes)
+            .map_err(|e| JsValue::from_str(&format!("Failed to load frame: {}", e)))?;
+
+        let gray = img.to_luma8();
+        let image_data = ImageData::new(&gray, gray.width(), gray.height());
+
+        let faces = detector.detect(&image_data);
+        if faces.is_empty() {
+            return Err(JsValue::from_str("No face detected in one of the frames."));
+        }
+
+        let bbox = faces[0].bbox();
+        face_positions.push((bbox.x(), bbox.y()));
+    }
+
+    let first = face_positions.first().unwrap();
+    let last = face_positions.last().unwrap();
+
+    let dx = last.0 - first.0;
+    let dy = last.1 - first.1;
+
+    log(&format!("Face movement dx={}, dy={}", dx, dy));
+
+    let threshold = 10.0; // adjust sensitivity
+
+    if dx.abs() as f64> threshold || dy.abs() as f64 > threshold {
+        Ok(JsValue::from_str("live"))
+    } else {
+        Err(JsValue::from_str("spoof detected: face did not move"))
+    }
+}
